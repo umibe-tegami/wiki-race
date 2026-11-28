@@ -262,7 +262,7 @@
     <div class="goalcard">
       <div class="medal">🏆</div>
       <div>
-        <div class="glabel">今のお題</div>
+        <div class="glabel" id="goalLabel">今のお題</div>
         <div class="gtitle" id="goalTitle">…</div>
       </div>
       <div class="gdate" id="goalDate"></div>
@@ -290,7 +290,7 @@
   <section id="homeView">
     <div class="hero">
       <h1>ランダムな記事から、<br>お題の<em>ゴール</em>まで何クリック？</h1>
-      <p>スタートの記事はランダムで決まります。記事の中のリンクだけをたどって、今日のゴール記事にたどり着いてください。ゴールは全員共通で、3時間ごとに切り替わります。</p>
+      <p id="heroDesc">スタートの記事はランダムで決まります。記事の中のリンクだけをたどって、今日のゴール記事にたどり着いてください。ゴールは全員共通で、3時間ごとに切り替わります。</p>
       <div class="rules">
         <div class="rule"><b>① スタート</b>ランダムな記事から出発します</div>
         <div class="rule"><b>② リンクを踏む</b>青いリンクだけが進める道です</div>
@@ -298,11 +298,19 @@
       </div>
       <button class="btn primary" id="startBtn" disabled>読み込み中…</button>
       <div id="myNameLine" style="margin-top:14px;font-size:12px;color:var(--ink-soft)"></div>
+      <div style="margin-top:16px">
+        <button class="btn ghost" id="modeToggleBtn">お題ランダムモードで遊ぶ</button>
+      </div>
     </div>
 
     <div class="card">
       <h2>今のお題のランキング <span class="sub" id="rankSub"></span></h2>
       <div id="homeRanking"><p class="empty-note">読み込み中…</p></div>
+    </div>
+
+    <div class="card">
+      <h2>お題ランダムランキング <span class="sub">お題つきで記録されます</span></h2>
+      <div id="okawariRanking"><p class="empty-note">読み込み中…</p></div>
     </div>
   </section>
 
@@ -352,7 +360,7 @@
 
     <div class="rankwrap">
       <div class="card" style="box-shadow:none;margin-top:14px">
-        <h2>今のお題のランキング <span class="sub" id="rankSub2"></span></h2>
+        <h2><span id="goalRankTitle">今のお題のランキング</span> <span class="sub" id="rankSub2"></span></h2>
         <div id="goalRanking"><p class="empty-note">—</p></div>
       </div>
     </div>
@@ -380,6 +388,7 @@ const state = {
   startTitle: null, currentTitle: null,
   visited: new Set(),
   myRecord: null,
+  mode: 'slot',
 };
 
 /* ---------- identity ---------- */
@@ -626,6 +635,7 @@ function reportStart() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         pid: getPid(), slot: state.slot, start: state.startTitle || '',
+        mode: state.mode === 'okawari' ? 'okawari' : 'slot',
       }),
       keepalive: true,
     }).catch(() => {});
@@ -639,7 +649,17 @@ async function startGame() {
   btn.disabled = true;
   btn.textContent = 'スタート記事を抽選中…';
   try {
-    try { await fetchGoal(); } catch (e) { /* keep the goal already shown */ }
+    if (state.mode === 'okawari') {
+      try {
+        const s = await api('/goal');
+        state.slot = s.slot; // /start validation needs a current slot id
+        const og = await api('/okawari/goal');
+        state.goal = og.goal;
+        renderGoalCard();
+      } catch (e) { /* keep the goal already shown */ }
+    } else {
+      try { await fetchGoal(); } catch (e) { /* keep the goal already shown */ }
+    }
     const start = await drawStart();
     state.startTitle = start;
     state.clicks = 0;
@@ -660,7 +680,7 @@ async function startGame() {
     toast('スタートできませんでした。通信環境をご確認ください。');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'スタート';
+    btn.textContent = state.mode === 'okawari' ? 'スタート（ランダムお題）' : 'スタート';
   }
 }
 
@@ -698,8 +718,7 @@ function endRun() {
   updateStats();
   $('playView').classList.add('hidden');
   $('homeView').classList.remove('hidden');
-  loadRanking($('homeRanking'), $('rankSub'), state.myRecord);
-  fetchGoal().catch(() => {});
+  refreshHomeGoal();
   window.scrollTo({ top: 0 });
 }
 
@@ -732,6 +751,16 @@ async function onGoal() {
   $('overlay').classList.add('open');
   confetti();
 
+  $('againBtn').textContent = state.mode === 'okawari' ? '次のランダムお題へ' : '別のスタートで挑戦';
+  if (state.mode === 'okawari') {
+    $('nameBox').classList.add('hidden');
+    $('goalRankTitle').textContent = 'お題ランダムランキング';
+    goalPendingSeconds = null;
+    await submitOkawariScore(seconds);
+    return;
+  }
+  $('nameBox').classList.remove('hidden');
+  $('goalRankTitle').textContent = '今のお題のランキング';
   const name = myName();
   if (name) {
     $('nameInput').value = name;
@@ -769,8 +798,109 @@ async function submitScore(name, seconds) {
   }
 }
 
+/* ---------- okawari (random goal) mode ---------- */
+function renderGoalCard() {
+  if (state.mode === 'okawari') {
+    $('goalLabel').textContent = 'お題ランダムモード';
+    $('goalTitle').textContent = state.goal || 'ランダムなお題';
+    $('goalDate').innerHTML = 'あなた専用の<br>ランダムなお題';
+  } else {
+    $('goalLabel').textContent = '今のお題';
+    if (state.goal) $('goalTitle').textContent = state.goal;
+    updateCountdown();
+  }
+}
+function refreshHomeGoal() {
+  if (state.mode === 'okawari') {
+    state.goal = null;
+    $('goalLabel').textContent = 'お題ランダムモード';
+    $('goalTitle').textContent = 'ランダムなお題';
+    $('goalDate').innerHTML = 'スタート時に<br>決まります';
+    loadOkawariRanking($('okawariRanking'), null);
+  } else {
+    loadRanking($('homeRanking'), $('rankSub'), state.myRecord);
+    fetchGoal().catch(() => {});
+  }
+}
+function applyModeUI() {
+  const ok = state.mode === 'okawari';
+  $('modeToggleBtn').textContent = ok ? '今のお題モードに戻る' : 'お題ランダムモードで遊ぶ';
+  $('heroDesc').textContent = ok
+    ? 'お題ランダムモード：お題はあなた専用にランダムで決まります。スタートの記事もランダムです。何度でも新鮮に遊べます。'
+    : 'スタートの記事はランダムで決まります。記事の中のリンクだけをたどって、今日のゴール記事にたどり着いてください。ゴールは全員共通で、3時間ごとに切り替わります。';
+  $('startBtn').textContent = ok ? 'スタート（ランダムお題）' : 'スタート';
+}
+function renderOkawariRanking(el, data, highlight) {
+  if (!data.entries || data.entries.length === 0) {
+    el.innerHTML = '<p class="empty-note">まだ記録はありません。最初のゴールを決めましょう。</p>';
+    return;
+  }
+  const ul = document.createElement('ul');
+  ul.className = 'rank-list';
+  data.entries.forEach((e) => {
+    const li = document.createElement('li');
+    if (highlight && e.name === highlight.name && e.clicks === highlight.clicks && e.seconds === highlight.seconds && e.goal === highlight.goal) {
+      li.className = 'me';
+    }
+    const rk = document.createElement('span');
+    rk.className = 'rk' + (e.rank <= 3 ? ' r' + e.rank : '');
+    rk.textContent = e.rank;
+    const mid = document.createElement('div');
+    const nm = document.createElement('div');
+    nm.className = 'rname'; nm.textContent = e.name;
+    const mt = document.createElement('div');
+    mt.className = 'rmeta'; mt.textContent = 'お題「' + e.goal + '」・スタート：' + (e.start_title || '？');
+    mid.append(nm, mt);
+    const sc = document.createElement('div');
+    sc.className = 'rscore';
+    sc.innerHTML = '<span class="rc">' + e.clicks + '<small> クリック</small></span><br><span class="rmeta">' + fmtTime(e.seconds) + '</span>';
+    li.append(rk, mid, sc);
+    ul.appendChild(li);
+  });
+  el.innerHTML = '';
+  el.appendChild(ul);
+}
+async function loadOkawariRanking(el, highlight, subEl) {
+  try {
+    const data = await api('/okawari/ranking');
+    if (subEl) subEl.textContent = '全' + data.total + '件の記録';
+    renderOkawariRanking(el, data, highlight);
+    return data;
+  } catch (e) {
+    el.innerHTML = '<p class="empty-note">ランキングを取得できませんでした。</p>';
+    return null;
+  }
+}
+async function submitOkawariScore(seconds) {
+  const sendSeconds = Math.max(5, seconds);
+  const name = myName() || '名無しの旅人';
+  try {
+    const r = await api('/okawari/score', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pid: getPid(), name: name, goal: state.goal, clicks: state.clicks,
+        seconds: sendSeconds, start_title: state.startTitle || '',
+      }),
+    });
+    state.myRecord = { name: name, clicks: state.clicks, seconds: sendSeconds, goal: state.goal };
+    $('submitNote').textContent = 'お題ランダムランキングに記録しました。' + r.rank + ' 位です（全' + r.total + '件）。';
+    await loadOkawariRanking($('goalRanking'), state.myRecord, $('rankSub2'));
+    loadOkawariRanking($('okawariRanking'), null);
+  } catch (e) {
+    $('submitNote').textContent = '記録の送信に失敗しました。通信環境をご確認ください。';
+    $('goalRanking').innerHTML = '<p class="empty-note">ランキングを取得できませんでした。</p>';
+  }
+}
+
 /* ---------- wiring ---------- */
 $('startBtn').addEventListener('click', startGame);
+$('modeToggleBtn').addEventListener('click', () => {
+  if (state.playing) return;
+  state.mode = state.mode === 'okawari' ? 'slot' : 'okawari';
+  applyModeUI();
+  refreshHomeGoal();
+});
 $('giveUpBtn').addEventListener('click', giveUp);
 $('toTopBtn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 $('closeOverlayBtn').addEventListener('click', () => { $('overlay').classList.remove('open'); endRun(); });
@@ -808,9 +938,11 @@ async function fetchGoal() {
   state.nextInSec = g.nextInSec;
   state.goalFetchedAt = Date.now();
   $('goalTitle').textContent = g.goal;
+  $('goalLabel').textContent = '今のお題';
   updateCountdown();
 }
 function updateCountdown() {
+  if (state.mode === 'okawari') return;
   if (state.nextInSec === null || !state.goalFetchedAt) return;
   const remain = state.nextInSec - Math.floor((Date.now() - state.goalFetchedAt) / 1000);
   if (remain <= 0) {
@@ -843,6 +975,7 @@ function updateCountdown() {
   }
   setInterval(updateCountdown, 1000);
   loadRanking($('homeRanking'), $('rankSub'), null);
+  loadOkawariRanking($('okawariRanking'), null);
   updateStats();
 })();
 </script>
