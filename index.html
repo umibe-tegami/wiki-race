@@ -615,6 +615,23 @@ async function onLinkTap(a, title) {
   }
 }
 
+/* ---------- start reporting (play counts for goal-rate stats) ---------- */
+function reportStart() {
+  // Fire-and-forget: one record per play start, keyed only by the
+  // anonymous player id. Sent whether or not a ranking name is set,
+  // and a failure here must never disturb the game.
+  try {
+    fetch(API + '/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pid: getPid(), slot: state.slot, start: state.startTitle || '',
+      }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (e) { /* ignore */ }
+}
+
 /* ---------- game flow ---------- */
 async function startGame() {
   if (state.loading) return;
@@ -637,6 +654,7 @@ async function startGame() {
       return startGame();
     }
     state.playing = true;
+    reportStart();
     startTimer();
   } catch (e) {
     toast('スタートできませんでした。通信環境をご確認ください。');
