@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wikiリンクレース | ランダムな記事から今日のゴールへ、何クリック？</title>
+<meta name="description" content="日本語版Wikipediaのリンクだけをたどって、ランダムなスタート記事から今日のゴールへたどり着くレースゲーム。クリック数の少なさでランキングを競います。">
+<style>
+  :root{
+    --paper:#f5f2ec;
+    --card:#ffffff;
+    --ink:#1e2430;
+    --ink-soft:#5a6272;
+    --line:#e6e1d6;
+    --accent:#3454d1;
+    --accent-soft:rgba(52,84,209,.08);
+    --gold:#b9822e;
+    --gold-bright:#d9a441;
+    --gold-soft:#faf1de;
+    --shadow:0 10px 30px rgba(30,36,48,.08), 0 2px 6px rgba(30,36,48,.05);
+    --radius:18px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    line-height:1.7;
+    padding-bottom:48px;
+  }
+  .wrap{max-width:720px;margin:0 auto;padding:0 16px}
+
+  /* ---------- header / status ---------- */
+  header{
+    position:sticky;top:0;z-index:50;
+    background:rgba(245,242,236,.88);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{
+    display:flex;align-items:center;gap:8px;
+    padding:10px 0 2px;font-size:12px;letter-spacing:.18em;font-weight:700;color:var(--ink-soft);
+  }
+  .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--gold-bright);box-shadow:0 0 0 3px var(--gold-soft)}
+  .goalcard{
+    display:flex;align-items:center;gap:14px;
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:12px 16px;margin:8px 0 10px;
+  }
+  .goalcard .medal{
+    flex:none;width:46px;height:46px;border-radius:50%;
+    background:radial-gradient(circle at 32% 30%, #f3d489, var(--gold-bright) 55%, var(--gold));
+    display:flex;align-items:center;justify-content:center;
+    font-size:22px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25);
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.45), 0 4px 10px rgba(185,130,46,.35);
+  }
+  .goalcard .glabel{font-size:11px;letter-spacing:.22em;color:var(--gold);font-weight:700}
+  .goalcard .gtitle{font-size:24px;font-weight:800;line-height:1.25;letter-spacing:.02em}
+  .goalcard .gdate{margin-left:auto;text-align:right;font-size:11px;color:var(--ink-soft);white-space:nowrap}
+  .stats{display:flex;gap:10px;padding-bottom:12px}
+  .stat{
+    flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:8px 12px;box-shadow:0 2px 8px rgba(30,36,48,.04);
+  }
+  .stat .slabel{font-size:10px;letter-spacing:.2em;color:var(--ink-soft);font-weight:700}
+  .stat .svalue{font-size:26px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
+  .stat .svalue small{font-size:12px;font-weight:600;color:var(--ink-soft)}
+  .stat.wide{flex:1.6}
+  .stat .svalue.title{font-size:16px;line-height:1.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ---------- home ---------- */
+  .hero{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:26px 22px;margin-top:18px;text-align:center;
+  }
+  .hero h1{font-size:21px;font-weight:800;letter-spacing:.04em;line-height:1.5}
+  .hero h1 em{font-style:normal;color:var(--accent)}
+  .hero p{font-size:13.5px;color:var(--ink-soft);margin-top:10px;line-height:1.9}
+  .rules{display:flex;gap:8px;margin-top:18px;text-align:left}
+  .rule{flex:1;background:var(--paper);border-radius:12px;padding:10px 12px;font-size:11.5px;color:var(--ink-soft);line-height:1.7}
+  .rule b{display:block;color:var(--ink);font-size:12px;margin-bottom:2px}
+  .btn{
+    appearance:none;border:none;cursor:pointer;font-family:inherit;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    border-radius:999px;font-weight:800;letter-spacing:.06em;
+    transition:transform .08s ease, box-shadow .2s ease, opacity .2s;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn.primary{
+    background:linear-gradient(135deg,#4a68e0,#2f47b8);color:#fff;
+    font-size:17px;padding:15px 38px;margin-top:22px;
+    box-shadow:0 10px 24px rgba(52,84,209,.35);
+  }
+  .btn.ghost{background:transparent;color:var(--ink-soft);border:1px solid var(--line);font-size:13px;padding:10px 20px}
+  .btn.gold{background:linear-gradient(135deg,var(--gold-bright),var(--gold));color:#fff;font-size:15px;padding:13px 30px;box-shadow:0 8px 20px rgba(185,130,46,.35)}
+  .btn[disabled]{opacity:.5;pointer-events:none}
+
+  /* ---------- ranking ---------- */
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:20px;margin-top:16px;
+  }
+  .card h2{font-size:15px;font-weight:800;letter-spacing:.08em;display:flex;align-items:baseline;gap:10px}
+  .card h2 .sub{font-size:11px;color:var(--ink-soft);font-weight:600;letter-spacing:.02em}
+  .rank-list{list-style:none;margin-top:12px}
+  .rank-list li{
+    display:flex;align-items:center;gap:12px;padding:10px 6px;
+    border-bottom:1px dashed var(--line);
+  }
+  .rank-list li:last-child{border-bottom:none}
+  .rank-list li.me{background:var(--gold-soft);border-radius:10px;border-bottom-color:transparent}
+  .rk{
+    flex:none;width:30px;height:30px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:800;background:var(--paper);color:var(--ink-soft);
+    font-variant-numeric:tabular-nums;
+  }
+  .rk.r1{background:linear-gradient(135deg,#f3d489,var(--gold-bright));color:#fff}
+  .rk.r2{background:linear-gradient(135deg,#e8e8ec,#b9bcc7);color:#fff}
+  .rk.r3{background:linear-gradient(135deg,#eec39a,#c98d54);color:#fff}
+  .rname{font-weight:700;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rmeta{font-size:11px;color:var(--ink-soft)}
+  .rscore{margin-left:auto;text-align:right;flex:none}
+  .rscore .rc{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+  .rscore .rc small{font-size:11px;color:var(--ink-soft);font-weight:600}
+  .empty-note{font-size:13px;color:var(--ink-soft);text-align:center;padding:14px 0 6px}
+
+  /* ---------- article ---------- */
+  .toolbar{display:flex;align-items:center;gap:10px;margin-top:16px}
+  .toolbar .now{font-size:12px;color:var(--ink-soft)}
+  .toolbar .now b{color:var(--ink);font-size:13px}
+  .toolbar .spacer{flex:1}
+  #articleCard{padding:24px 22px;position:relative;overflow:hidden}
+  #loadingBar{
+    position:absolute;top:0;left:0;height:3px;width:40%;
+    background:linear-gradient(90deg,transparent,var(--accent),transparent);
+    animation:slide 1.1s infinite linear;display:none;
+  }
+  @keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(280%)}}
+  .wiki-body{font-size:16px;line-height:1.95;word-break:break-word;overflow-wrap:anywhere}
+  .wiki-body h2{
+    font-size:20px;font-weight:800;margin:1.4em 0 .6em;
+    padding-left:12px;border-left:4px solid var(--accent);line-height:1.5;
+  }
+  .wiki-body h3{font-size:17px;font-weight:800;margin:1.2em 0 .5em}
+  .wiki-body h4,.wiki-body h5,.wiki-body h6{font-size:15px;font-weight:700;margin:1em 0 .4em}
+  .wiki-body p{margin:.7em 0}
+  .wiki-body ul,.wiki-body ol{margin:.6em 0 .6em 1.4em}
+  .wiki-body li{margin:.25em 0}
+  .wiki-body img{max-width:100%;height:auto;border-radius:10px}
+  .wiki-body table{border-collapse:collapse;max-width:100%;font-size:13.5px;line-height:1.6;display:block;overflow-x:auto;margin:1em 0}
+  .wiki-body th,.wiki-body td{border:1px solid var(--line);padding:6px 9px;text-align:left}
+  .wiki-body th{background:var(--paper)}
+  .wiki-body .infobox,.wiki-body .thumb{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px}
+  .wiki-body .thumb{margin:1em auto;text-align:center}
+  .wiki-body .thumbcaption{font-size:12px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+  .wiki-body sup{font-size:10px;color:var(--ink-soft)}
+  .wiki-body .hatnote{font-size:12.5px;color:var(--ink-soft);background:var(--paper);border-radius:8px;padding:6px 10px}
+  a.game-link{
+    color:var(--accent);font-weight:600;text-decoration:none;cursor:pointer;
+    background:var(--accent-soft);
+    border-bottom:1.5px solid rgba(52,84,209,.4);
+    padding:.02em .18em;border-radius:.32em;
+    transition:background .15s ease;
+  }
+  a.game-link:active{background:rgba(52,84,209,.22)}
+  a.game-link.seen{color:#7a5fd0;background:rgba(122,95,208,.09);border-bottom-color:rgba(122,95,208,.4)}
+
+  /* ---------- goal overlay ---------- */
+  #overlay{
+    position:fixed;inset:0;z-index:100;display:none;
+    background:rgba(24,28,38,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    align-items:flex-end;justify-content:center;
+  }
+  #overlay.open{display:flex}
+  .sheet{
+    background:var(--card);width:100%;max-width:720px;max-height:92vh;overflow-y:auto;
+    border-radius:26px 26px 0 0;padding:30px 24px 36px;text-align:center;
+    animation:up .45s cubic-bezier(.2,.9,.3,1.05);
+    position:relative;
+  }
+  @keyframes up{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .ring{
+    width:84px;height:84px;margin:0 auto 8px;border-radius:50%;
+    background:radial-gradient(circle at 32% 30%, #f6dc96, var(--gold-bright) 55%, var(--gold));
+    display:flex;align-items:center;justify-content:center;font-size:40px;color:#fff;
+    text-shadow:0 2px 4px rgba(0,0,0,.25);
+    box-shadow:inset 0 0 0 4px rgba(255,255,255,.5), 0 12px 28px rgba(185,130,46,.4);
+    animation:pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+  .sheet .goaltxt{font-size:13px;letter-spacing:.42em;font-weight:800;color:var(--gold)}
+  .sheet h2{font-size:24px;font-weight:800;margin-top:6px}
+  .sheet .bigstats{display:flex;gap:12px;justify-content:center;margin:18px 0 4px}
+  .sheet .bigstats .bs{background:var(--paper);border-radius:14px;padding:10px 22px}
+  .sheet .bigstats .bs .v{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+  .sheet .bigstats .bs .l{font-size:10px;letter-spacing:.2em;color:var(--ink-soft);font-weight:700}
+  .sheet .pathnote{font-size:12px;color:var(--ink-soft);margin-top:8px}
+  .namebox{margin:18px auto 4px;max-width:340px;text-align:left}
+  .namebox label{font-size:11px;letter-spacing:.14em;font-weight:700;color:var(--ink-soft)}
+  .namebox input{
+    width:100%;margin-top:6px;font-size:16px;font-family:inherit;padding:12px 14px;
+    border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);
+  }
+  .namebox input:focus{outline:none;border-color:var(--accent)}
+  .sheet .actions{display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+  .sheet .rankwrap{text-align:left;margin-top:10px}
+  #confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  #confetti i{
+    position:absolute;top:-12px;width:7px;height:11px;border-radius:2px;opacity:.85;
+    animation:fall linear forwards;
+  }
+  @keyframes fall{to{transform:translateY(105vh) rotate(560deg);opacity:.4}}
+
+  footer{margin-top:26px;text-align:center;font-size:11px;color:var(--ink-soft);line-height:1.9}
+  footer a{color:var(--ink-soft)}
+  .hidden{display:none !important}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;font-size:13px;padding:10px 18px;border-radius:999px;
+    opacity:0;pointer-events:none;transition:all .3s ease;z-index:200;max-width:88vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="brand"><span class="dot"></span>WIKI LINK RACE</div>
+    <div class="goalcard">
+      <div class="medal">🏆</div>
+      <div>
+        <div class="glabel">今日のゴール</div>
+        <div class="gtitle" id="goalTitle">…</div>
+      </div>
+      <div class="gdate" id="goalDate"></div>
+    </div>
+    <div class="stats">
+      <div class="stat">
+        <div class="slabel">クリック</div>
+        <div class="svalue"><span id="clickCount">0</span><small> 回</small></div>
+      </div>
+      <div class="stat">
+        <div class="slabel">タイム</div>
+        <div class="svalue" id="timer">0:00</div>
+      </div>
+      <div class="stat wide">
+        <div class="slabel">いまの記事</div>
+        <div class="svalue title" id="nowTitle">—</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- home -->
+  <section id="homeView">
+    <div class="hero">
+      <h1>ランダムな記事から、<br>今日の<em>ゴール</em>まで何クリック？</h1>
+      <p>スタートの記事はランダムで決まります。記事の中のリンクだけをたどって、今日のゴール記事にたどり着いてください。ゴールは全員共通・日替わりです。</p>
+      <div class="rules">
+        <div class="rule"><b>① スタート</b>ランダムな記事から出発します</div>
+        <div class="rule"><b>② リンクを踏む</b>青いリンクだけが進める道です</div>
+        <div class="rule"><b>③ ゴール</b>少ないクリックほど上位です</div>
+      </div>
+      <button class="btn primary" id="startBtn" disabled>読み込み中…</button>
+      <div id="myNameLine" style="margin-top:14px;font-size:12px;color:var(--ink-soft)"></div>
+    </div>
+
+    <div class="card">
+      <h2>今日のランキング <span class="sub" id="rankSub"></span></h2>
+      <div id="homeRanking"><p class="empty-note">読み込み中…</p></div>
+    </div>
+  </section>
+
+  <!-- playing -->
+  <section id="playView" class="hidden">
+    <div class="toolbar">
+      <span class="now">スタート：<b id="startTitleLabel"></b></span>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="giveUpBtn">ギブアップ</button>
+    </div>
+    <div class="card" id="articleCard">
+      <div id="loadingBar"></div>
+      <div class="wiki-body" id="articleBody"></div>
+    </div>
+    <p style="text-align:center;margin-top:14px">
+      <button class="btn ghost" id="toTopBtn">▲ ページの先頭へ</button>
+    </p>
+  </section>
+
+  <footer>
+    記事の本文と画像は <a href="https://ja.wikipedia.org" target="_blank" rel="noopener">日本語版Wikipedia</a> から取得しています（CC BY-SA）。<br>
+    Wikiリンクレース — リンクをたどる小さな旅を、毎日ひとつ。
+  </footer>
+</main>
+
+<!-- goal overlay -->
+<div id="overlay">
+  <div class="sheet">
+    <div id="confetti"></div>
+    <div class="ring">🏆</div>
+    <div class="goaltxt">GOAL!</div>
+    <h2 id="goalHeadline">ゴールに到着しました</h2>
+    <div class="bigstats">
+      <div class="bs"><div class="v" id="finalClicks">0</div><div class="l">クリック</div></div>
+      <div class="bs"><div class="v" id="finalTime">0:00</div><div class="l">タイム</div></div>
+    </div>
+    <p class="pathnote" id="pathNote"></p>
+
+    <div class="namebox" id="nameBox">
+      <label for="nameInput">ランキングに載せる名前</label>
+      <input id="nameInput" type="text" maxlength="12" placeholder="名前を入力（12文字まで）" autocomplete="off">
+    </div>
+    <p class="pathnote" id="submitNote"></p>
+
+    <div class="rankwrap">
+      <div class="card" style="box-shadow:none;margin-top:14px">
+        <h2>今日のランキング <span class="sub" id="rankSub2"></span></h2>
+        <div id="goalRanking"><p class="empty-note">—</p></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn gold" id="againBtn">別のスタートで挑戦</button>
+      <button class="btn ghost" id="closeOverlayBtn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const API = 'https://ik1-322-21344.vs.sakura.ne.jp/wikirace-api';
+const WIKI_API = 'https://ja.wikipedia.org/w/api.php';
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  goal: null, date: null,
+  playing: false, loading: false,
+  clicks: 0, startedAt: 0, timerId: null, elapsed: 0,
+  startTitle: null, currentTitle: null,
+  visited: new Set(),
+  myRecord: null,
+};
+
+/* ---------- identity ---------- */
+function getPid() {
+  let pid = localStorage.getItem('wikirace_pid');
+  if (!pid) {
+    pid = (crypto.randomUUID ? crypto.randomUUID() :
+      'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+      }));
+    localStorage.setItem('wikirace_pid', pid);
+  }
+  return pid;
+}
+const myName = () => localStorage.getItem('wikirace_name') || '';
+
+/* ---------- helpers ---------- */
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+function wikiApi(params) {
+  const q = new URLSearchParams(Object.assign({}, params, { format: 'json', origin: '*' }));
+  return fetch(WIKI_API + '?' + q.toString()).then((r) => {
+    if (!r.ok) throw new Error('wiki api ' + r.status);
+    return r.json();
+  });
+}
+function api(path, opts) {
+  return fetch(API + path, opts).then((r) => {
+    if (!r.ok) throw new Error('api ' + r.status);
+    return r.json();
+  });
+}
+
+/* ---------- timer / counters ---------- */
+function updateStats() {
+  $('clickCount').textContent = state.clicks;
+  $('timer').textContent = fmtTime(state.elapsed);
+  $('nowTitle').textContent = state.currentTitle || '—';
+}
+function startTimer() {
+  state.startedAt = Date.now();
+  state.elapsed = 0;
+  clearInterval(state.timerId);
+  state.timerId = setInterval(() => {
+    state.elapsed = Math.floor((Date.now() - state.startedAt) / 1000);
+    $('timer').textContent = fmtTime(state.elapsed);
+  }, 500);
+  updateStats();
+}
+function stopTimer() {
+  clearInterval(state.timerId);
+  state.elapsed = Math.floor((Date.now() - state.startedAt) / 1000);
+}
+
+/* ---------- ranking ---------- */
+function renderRanking(el, data, highlight) {
+  if (!data.entries || data.entries.length === 0) {
+    el.innerHTML = '<p class="empty-note">まだ今日の記録はありません。最初のゴールを決めましょう。</p>';
+    return;
+  }
+  const ul = document.createElement('ul');
+  ul.className = 'rank-list';
+  data.entries.forEach((e) => {
+    const li = document.createElement('li');
+    if (highlight && e.name === highlight.name && e.clicks === highlight.clicks && e.seconds === highlight.seconds) {
+      li.className = 'me';
+    }
+    const rk = document.createElement('span');
+    rk.className = 'rk' + (e.rank <= 3 ? ' r' + e.rank : '');
+    rk.textContent = e.rank;
+    const mid = document.createElement('div');
+    const nm = document.createElement('div');
+    nm.className = 'rname'; nm.textContent = e.name;
+    const mt = document.createElement('div');
+    mt.className = 'rmeta'; mt.textContent = 'スタート：' + (e.start_title || '？');
+    mid.append(nm, mt);
+    const sc = document.createElement('div');
+    sc.className = 'rscore';
+    sc.innerHTML = '<span class="rc">' + e.clicks + '<small> クリック</small></span><br><span class="rmeta">' + fmtTime(e.seconds) + '</span>';
+    li.append(rk, mid, sc);
+    ul.appendChild(li);
+  });
+  el.innerHTML = '';
+  el.appendChild(ul);
+}
+async function loadRanking(targetEl, subEl, highlight) {
+  try {
+    const data = await api('/ranking');
+    if (subEl) subEl.textContent = data.date + ' ・ ゴール「' + data.goal + '」 ・ ' + data.total + '人記録';
+    renderRanking(targetEl, data, highlight);
+    return data;
+  } catch (e) {
+    targetEl.innerHTML = '<p class="empty-note">ランキングを取得できませんでした。</p>';
+    return null;
+  }
+}
+
+/* ---------- start draw ---------- */
+async function drawStart() {
+  for (let i = 0; i < 15; i++) {
+    const d = await wikiApi({
+      action: 'query', generator: 'random',
+      grnnamespace: 0, grnfilterredir: 'nonredirects', grnlimit: 1,
+      prop: 'pageprops',
+    });
+    const pages = d && d.query && d.query.pages;
+    if (!pages) continue;
+    const p = Object.values(pages)[0];
+    if (!p || !p.title) continue;
+    const t = p.title;
+    if (t.includes('一覧') || t.includes('曖昧さ回避')) continue;
+    if (p.pageprops && Object.prototype.hasOwnProperty.call(p.pageprops, 'disambiguation')) continue;
+    if (t === state.goal) continue;
+    return t;
+  }
+  throw new Error('スタート記事を抽選できませんでした');
+}
+
+/* ---------- article rendering ---------- */
+function processArticle(html) {
+  const root = document.createElement('div');
+  root.innerHTML = html;
+  root.querySelectorAll('script, style, .mw-editsection, #toc, .toc, .noprint, .mw-jump-link, #catlinks, .printfooter, .sistersitebox').forEach((e) => e.remove());
+  root.querySelectorAll('a').forEach((a) => {
+    const href = a.getAttribute('href') || '';
+    let title = null;
+    const m = href.match(/^(?:\.\/|\/wiki\/|https:\/\/ja\.wikipedia\.org\/wiki\/)(.+)$/);
+    if (m) {
+      try { title = decodeURIComponent(m[1]).split('#')[0].replace(/_/g, ' '); } catch (e) { title = null; }
+    }
+    const isNew = a.classList.contains('new');
+    if (title && !title.includes(':') && !isNew) {
+      a.classList.add('game-link');
+      if (state.visited.has(title)) a.classList.add('seen');
+      a.setAttribute('href', '#');
+      a.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        onLinkTap(a, title);
+      });
+    } else {
+      a.replaceWith(...Array.from(a.childNodes));
+    }
+  });
+  return root;
+}
+
+async function loadArticle(title) {
+  state.loading = true;
+  $('loadingBar').style.display = 'block';
+  try {
+    const d = await wikiApi({ action: 'parse', page: title, prop: 'text', redirects: 1, disableeditsection: 1 });
+    if (d.error || !d.parse) throw new Error('記事を取得できませんでした');
+    const resolved = d.parse.title;
+    state.currentTitle = resolved;
+    state.visited.add(resolved);
+    const body = processArticle(d.parse.text['*']);
+    const host = $('articleBody');
+    host.innerHTML = '';
+    host.appendChild(body);
+    updateStats();
+    window.scrollTo({ top: 0 });
+    return resolved;
+  } finally {
+    state.loading = false;
+    $('loadingBar').style.display = 'none';
+  }
+}
+
+async function onLinkTap(a, title) {
+  if (!state.playing || state.loading) return;
+  a.classList.add('seen');
+  state.clicks++;
+  updateStats();
+  try {
+    const resolved = await loadArticle(title);
+    if (resolved === state.goal) onGoal();
+  } catch (e) {
+    state.clicks--;
+    updateStats();
+    toast('記事を開けませんでした。別のリンクをお試しください。');
+  }
+}
+
+/* ---------- game flow ---------- */
+async function startGame() {
+  if (state.loading) return;
+  const btn = $('startBtn');
+  btn.disabled = true;
+  btn.textContent = 'スタート記事を抽選中…';
+  try {
+    const start = await drawStart();
+    state.startTitle = start;
+    state.clicks = 0;
+    state.visited = new Set();
+    state.myRecord = null;
+    $('homeView').classList.add('hidden');
+    $('playView').classList.remove('hidden');
+    $('startTitleLabel').textContent = start;
+    const resolved = await loadArticle(start);
+    if (resolved === state.goal) { // extremely unlikely safety net
+      toast('スタートがゴールと一致したため引き直します');
+      return startGame();
+    }
+    state.playing = true;
+    startTimer();
+  } catch (e) {
+    toast('スタートできませんでした。通信環境をご確認ください。');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'スタート';
+  }
+}
+
+function giveUp() {
+  if (!state.playing) return;
+  if (!confirm('この挑戦をあきらめますか？（記録は残りません）')) return;
+  endRun();
+  toast('ギブアップしました。スタートを引き直せます。');
+}
+function endRun() {
+  state.playing = false;
+  clearInterval(state.timerId);
+  state.elapsed = 0; state.clicks = 0;
+  state.currentTitle = null;
+  updateStats();
+  $('playView').classList.add('hidden');
+  $('homeView').classList.remove('hidden');
+  loadRanking($('homeRanking'), $('rankSub'), state.myRecord);
+  window.scrollTo({ top: 0 });
+}
+
+/* ---------- goal ---------- */
+function confetti() {
+  const c = $('confetti');
+  c.innerHTML = '';
+  const colors = ['#d9a441', '#3454d1', '#e8b4b8', '#9db8e8', '#f3d489'];
+  for (let i = 0; i < 36; i++) {
+    const p = document.createElement('i');
+    p.style.left = Math.random() * 100 + '%';
+    p.style.background = colors[i % colors.length];
+    p.style.animationDuration = (1.4 + Math.random() * 1.6) + 's';
+    p.style.animationDelay = (Math.random() * 0.5) + 's';
+    p.style.transform = 'rotate(' + (Math.random() * 360) + 'deg)';
+    c.appendChild(p);
+  }
+  setTimeout(() => { c.innerHTML = ''; }, 3800);
+}
+
+async function onGoal() {
+  state.playing = false;
+  stopTimer();
+  const seconds = Math.max(1, state.elapsed);
+  $('finalClicks').textContent = state.clicks;
+  $('finalTime').textContent = fmtTime(seconds);
+  $('goalHeadline').textContent = '「' + state.goal + '」に到着しました';
+  $('pathNote').textContent = 'スタート「' + state.startTitle + '」から ' + state.clicks + ' クリックの旅でした。';
+  $('goalRanking').innerHTML = '<p class="empty-note">記録を送信しています…</p>';
+  $('overlay').classList.add('open');
+  confetti();
+
+  const name = myName();
+  if (name) {
+    $('nameInput').value = name;
+    goalPendingSeconds = null;
+    await submitScore(name, seconds);
+  } else {
+    goalPendingSeconds = seconds;
+    $('submitNote').textContent = '名前を入れるとランキングに記録されます。';
+    $('goalRanking').innerHTML = '<p class="empty-note">名前の入力待ちです。</p>';
+    setTimeout(() => $('nameInput').focus(), 350);
+  }
+}
+
+async function submitScore(name, seconds) {
+  const sendSeconds = Math.max(5, seconds); // server accepts 5..86400
+  try {
+    const r = await api('/score', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pid: getPid(), name: name, clicks: state.clicks,
+        seconds: sendSeconds, start_title: state.startTitle || '',
+      }),
+    });
+    state.myRecord = { name: name, clicks: state.clicks, seconds: sendSeconds };
+    $('submitNote').textContent = r.recorded
+      ? '記録しました。今日 ' + r.rank + ' 位です。'
+      : '今日のベスト記録（' + state.myRecord.clicks + 'クリック）の方が良いため、そちらが表示されています。';
+    await loadRanking($('goalRanking'), $('rankSub2'), state.myRecord);
+    loadRanking($('homeRanking'), $('rankSub'), state.myRecord);
+  } catch (e) {
+    $('submitNote').textContent = '記録の送信に失敗しました。通信環境をご確認ください。';
+    $('goalRanking').innerHTML = '<p class="empty-note">ランキングを取得できませんでした。</p>';
+  }
+}
+
+/* ---------- wiring ---------- */
+$('startBtn').addEventListener('click', startGame);
+$('giveUpBtn').addEventListener('click', giveUp);
+$('toTopBtn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+$('closeOverlayBtn').addEventListener('click', () => { $('overlay').classList.remove('open'); endRun(); });
+$('againBtn').addEventListener('click', () => { $('overlay').classList.remove('open'); endRun(); startGame(); });
+/* Name field: saving a name after a goal (before any record exists)
+   submits that run's score exactly once. */
+let goalPendingSeconds = null;
+$('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+$('nameInput').addEventListener('change', async () => {
+  const v = $('nameInput').value.trim().slice(0, 12);
+  if (!v) return;
+  localStorage.setItem('wikirace_name', v);
+  refreshMyNameLine();
+  if (goalPendingSeconds !== null) {
+    const sec = goalPendingSeconds;
+    goalPendingSeconds = null;
+    await submitScore(v, sec);
+  }
+});
+
+function refreshMyNameLine() {
+  const n = myName();
+  $('myNameLine').textContent = n ? 'ランキング表示名：「' + n + '」（ゴール時にも変更できます）' : '';
+}
+
+/* ---------- boot ---------- */
+(async function boot() {
+  getPid();
+  refreshMyNameLine();
+  try {
+    const g = await api('/goal');
+    state.goal = g.goal;
+    state.date = g.date;
+    $('goalTitle').textContent = g.goal;
+    const [y, m, d] = g.date.split('-');
+    $('goalDate').innerHTML = Number(m) + '月' + Number(d) + '日<br>の日替わり';
+    $('startBtn').disabled = false;
+    $('startBtn').textContent = 'スタート';
+  } catch (e) {
+    $('goalTitle').textContent = '取得できませんでした';
+    $('startBtn').textContent = '再読み込みしてください';
+    toast('今日のゴールを取得できませんでした。');
+  }
+  loadRanking($('homeRanking'), $('rankSub'), null);
+  updateStats();
+})();
+</script>
+</body>
+</html>
