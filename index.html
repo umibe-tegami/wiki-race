@@ -161,10 +161,25 @@
   .wiki-body ul,.wiki-body ol{margin:.6em 0 .6em 1.4em}
   .wiki-body li{margin:.25em 0}
   .wiki-body img{max-width:100%;height:auto;border-radius:10px}
-  .wiki-body table{border-collapse:collapse;font-size:13.5px;line-height:1.6;margin:1em 0}
+  .wiki-body pre,.wiki-body video,.wiki-body iframe{max-width:100%}
+  .wiki-body pre{overflow-x:auto}
+  .wiki-body .thumbinner{max-width:100%}
+  .wiki-body table{border-collapse:collapse;font-size:13.5px;line-height:1.6;margin:1em 0;max-width:100%}
   .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;margin:1em 0}
-  .table-scroll table{margin:0;width:max-content;min-width:100%}
+  .table-scroll table{margin:0;width:max-content;min-width:100%;max-width:none}
   .table-scroll th,.table-scroll td{white-space:nowrap}
+  /* Infoboxes carry an inline fixed width (e.g. 25em) and nowrap label
+     cells from Wikipedia templates. On phones they must give up the
+     float/fixed width and fill the card instead of overflowing it. */
+  .wiki-body table.infobox{
+    float:none !important;width:100% !important;max-width:100%;
+    margin:1em 0;
+  }
+  .wiki-body .infobox th,.wiki-body .infobox td{
+    white-space:normal !important;overflow-wrap:anywhere;vertical-align:top;
+  }
+  .wiki-body .infobox th{width:34%}
+  .wiki-body .infobox table{width:100% !important;max-width:100%}
   .wiki-body th,.wiki-body td{border:1px solid var(--line);padding:6px 9px;text-align:left}
   .wiki-body th{background:var(--paper)}
   .wiki-body .infobox,.wiki-body .thumb{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px}
@@ -526,7 +541,10 @@ function processArticle(html) {
   // are a shortcut around the game, so they are not tappable.
   root.querySelectorAll('.navbox a, .vertical-navbox a').forEach((a) => { a.dataset.nogame = '1'; });
   // Wide tables scroll sideways inside their own area instead of squeezing.
+  // Infoboxes (and tables nested in them) are excluded: they are restyled
+  // to fit the card width instead of scrolling.
   root.querySelectorAll('table').forEach((t) => {
+    if (t.closest('.infobox')) return;
     const w = document.createElement('div');
     w.className = 'table-scroll';
     t.parentNode.insertBefore(w, t);
