@@ -3,8 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Wikiリンクレース | ランダムな記事から今日のゴールへ、何クリック？</title>
-<meta name="description" content="日本語版Wikipediaのリンクだけをたどって、ランダムなスタート記事から今日のゴールへたどり着くレースゲーム。クリック数の少なさでランキングを競います。">
+<title>たどり着けるかWikipedia | ランダムな記事からお題のゴールへ、何クリック？</title>
+<meta name="description" content="日本語版Wikipediaのリンクだけをたどって、ランダムなスタート記事からお題のゴールへたどり着くレースゲーム。クリック数の少なさでランキングを競います。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="たどり着けるかWikipedia">
+<meta property="og:title" content="たどり着けるかWikipedia">
+<meta property="og:description" content="日本語版Wikipediaのリンクだけをたどって、ランダムなスタート記事からお題のゴールへたどり着くレースゲーム。クリック数の少なさでランキングを競います。">
+<meta property="og:url" content="https://umibe-tegami.github.io/wiki-race/">
+<meta property="og:image" content="https://umibe-tegami.github.io/wiki-race/ogp.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
   :root{
     --paper:#f5f2ec;
@@ -95,6 +103,10 @@
   .btn.ghost{background:transparent;color:var(--ink-soft);border:1px solid var(--line);font-size:13px;padding:10px 20px}
   .btn.gold{background:linear-gradient(135deg,var(--gold-bright),var(--gold));color:#fff;font-size:15px;padding:13px 30px;box-shadow:0 8px 20px rgba(185,130,46,.35)}
   .btn[disabled]{opacity:.5;pointer-events:none}
+  .btn.ghost.armed{background:#fdeeee;border-color:#dfa0a0;color:#b03a3a}
+  .namebox .regrow{display:flex;gap:8px;margin-top:6px}
+  .namebox .regrow input{margin-top:0;flex:1;min-width:0}
+  .namebox .regbtn{flex:none;padding:12px 22px;font-size:15px}
 
   /* ---------- ranking ---------- */
   .card{
@@ -149,7 +161,10 @@
   .wiki-body ul,.wiki-body ol{margin:.6em 0 .6em 1.4em}
   .wiki-body li{margin:.25em 0}
   .wiki-body img{max-width:100%;height:auto;border-radius:10px}
-  .wiki-body table{border-collapse:collapse;max-width:100%;font-size:13.5px;line-height:1.6;display:block;overflow-x:auto;margin:1em 0}
+  .wiki-body table{border-collapse:collapse;font-size:13.5px;line-height:1.6;margin:1em 0}
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;margin:1em 0}
+  .table-scroll table{margin:0;width:max-content;min-width:100%}
+  .table-scroll th,.table-scroll td{white-space:nowrap}
   .wiki-body th,.wiki-body td{border:1px solid var(--line);padding:6px 9px;text-align:left}
   .wiki-body th{background:var(--paper)}
   .wiki-body .infobox,.wiki-body .thumb{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px}
@@ -228,11 +243,11 @@
 
 <header>
   <div class="wrap">
-    <div class="brand"><span class="dot"></span>WIKI LINK RACE</div>
+    <div class="brand"><span class="dot"></span>たどり着けるかWikipedia</div>
     <div class="goalcard">
       <div class="medal">🏆</div>
       <div>
-        <div class="glabel">今日のゴール</div>
+        <div class="glabel">今のお題</div>
         <div class="gtitle" id="goalTitle">…</div>
       </div>
       <div class="gdate" id="goalDate"></div>
@@ -259,8 +274,8 @@
   <!-- home -->
   <section id="homeView">
     <div class="hero">
-      <h1>ランダムな記事から、<br>今日の<em>ゴール</em>まで何クリック？</h1>
-      <p>スタートの記事はランダムで決まります。記事の中のリンクだけをたどって、今日のゴール記事にたどり着いてください。ゴールは全員共通・日替わりです。</p>
+      <h1>ランダムな記事から、<br>お題の<em>ゴール</em>まで何クリック？</h1>
+      <p>スタートの記事はランダムで決まります。記事の中のリンクだけをたどって、今日のゴール記事にたどり着いてください。ゴールは全員共通で、3時間ごとに切り替わります。</p>
       <div class="rules">
         <div class="rule"><b>① スタート</b>ランダムな記事から出発します</div>
         <div class="rule"><b>② リンクを踏む</b>青いリンクだけが進める道です</div>
@@ -271,7 +286,7 @@
     </div>
 
     <div class="card">
-      <h2>今日のランキング <span class="sub" id="rankSub"></span></h2>
+      <h2>今のお題のランキング <span class="sub" id="rankSub"></span></h2>
       <div id="homeRanking"><p class="empty-note">読み込み中…</p></div>
     </div>
   </section>
@@ -294,7 +309,7 @@
 
   <footer>
     記事の本文と画像は <a href="https://ja.wikipedia.org" target="_blank" rel="noopener">日本語版Wikipedia</a> から取得しています（CC BY-SA）。<br>
-    Wikiリンクレース — リンクをたどる小さな旅を、毎日ひとつ。
+    たどり着けるかWikipedia — リンクをたどる小さな旅を、毎日ひとつ。
   </footer>
 </main>
 
@@ -313,13 +328,16 @@
 
     <div class="namebox" id="nameBox">
       <label for="nameInput">ランキングに載せる名前</label>
-      <input id="nameInput" type="text" maxlength="12" placeholder="名前を入力（12文字まで）" autocomplete="off">
+      <div class="regrow">
+        <input id="nameInput" type="text" maxlength="12" placeholder="名前を入力（12文字まで）" autocomplete="off">
+        <button class="btn gold regbtn" id="nameSubmitBtn" type="button">登録</button>
+      </div>
     </div>
     <p class="pathnote" id="submitNote"></p>
 
     <div class="rankwrap">
       <div class="card" style="box-shadow:none;margin-top:14px">
-        <h2>今日のランキング <span class="sub" id="rankSub2"></span></h2>
+        <h2>今のお題のランキング <span class="sub" id="rankSub2"></span></h2>
         <div id="goalRanking"><p class="empty-note">—</p></div>
       </div>
     </div>
@@ -340,9 +358,10 @@ const WIKI_API = 'https://ja.wikipedia.org/w/api.php';
 
 const $ = (id) => document.getElementById(id);
 const state = {
-  goal: null, date: null,
+  goal: null, slot: null, nextInSec: null, goalFetchedAt: 0,
   playing: false, loading: false,
-  clicks: 0, startedAt: 0, timerId: null, elapsed: 0,
+  clicks: 0, timerId: null, elapsed: 0,
+  elapsedBase: 0, segmentStart: 0, timerRunning: false,
   startTitle: null, currentTitle: null,
   visited: new Set(),
   myRecord: null,
@@ -371,6 +390,11 @@ function toast(msg) {
   clearTimeout(t._h);
   t._h = setTimeout(() => t.classList.remove('show'), 2600);
 }
+function slotLabel(slot) {
+  const m = /^(\d+)-(\d+)-(\d+)T(\d+)$/.exec(slot || '');
+  if (!m) return slot || '';
+  return Number(m[2]) + '月' + Number(m[3]) + '日 ' + m[4] + ':00〜のお題';
+}
 function fmtTime(sec) {
   const m = Math.floor(sec / 60), s = sec % 60;
   return m + ':' + String(s).padStart(2, '0');
@@ -395,25 +419,44 @@ function updateStats() {
   $('timer').textContent = fmtTime(state.elapsed);
   $('nowTitle').textContent = state.currentTitle || '—';
 }
+function timerElapsed() {
+  return state.elapsedBase + (state.timerRunning ? (Date.now() - state.segmentStart) / 1000 : 0);
+}
+function syncTimerDisplay() {
+  state.elapsed = Math.floor(timerElapsed());
+  $('timer').textContent = fmtTime(state.elapsed);
+}
 function startTimer() {
-  state.startedAt = Date.now();
+  state.elapsedBase = 0;
+  state.segmentStart = Date.now();
+  state.timerRunning = true;
   state.elapsed = 0;
   clearInterval(state.timerId);
-  state.timerId = setInterval(() => {
-    state.elapsed = Math.floor((Date.now() - state.startedAt) / 1000);
-    $('timer').textContent = fmtTime(state.elapsed);
-  }, 500);
+  state.timerId = setInterval(syncTimerDisplay, 250);
   updateStats();
 }
+function pauseTimer() {
+  if (state.timerRunning) {
+    state.elapsedBase = timerElapsed();
+    state.timerRunning = false;
+  }
+  syncTimerDisplay();
+}
+function resumeTimer() {
+  if (!state.timerRunning) {
+    state.segmentStart = Date.now();
+    state.timerRunning = true;
+  }
+}
 function stopTimer() {
+  pauseTimer();
   clearInterval(state.timerId);
-  state.elapsed = Math.floor((Date.now() - state.startedAt) / 1000);
 }
 
 /* ---------- ranking ---------- */
 function renderRanking(el, data, highlight) {
   if (!data.entries || data.entries.length === 0) {
-    el.innerHTML = '<p class="empty-note">まだ今日の記録はありません。最初のゴールを決めましょう。</p>';
+    el.innerHTML = '<p class="empty-note">まだこのお題の記録はありません。最初のゴールを決めましょう。</p>';
     return;
   }
   const ul = document.createElement('ul');
@@ -444,7 +487,7 @@ function renderRanking(el, data, highlight) {
 async function loadRanking(targetEl, subEl, highlight) {
   try {
     const data = await api('/ranking');
-    if (subEl) subEl.textContent = data.date + ' ・ ゴール「' + data.goal + '」 ・ ' + data.total + '人記録';
+    if (subEl) subEl.textContent = slotLabel(data.slot) + ' ・ ゴール「' + data.goal + '」 ・ ' + data.total + '人記録';
     renderRanking(targetEl, data, highlight);
     return data;
   } catch (e) {
@@ -478,7 +521,17 @@ async function drawStart() {
 function processArticle(html) {
   const root = document.createElement('div');
   root.innerHTML = html;
-  root.querySelectorAll('script, style, .mw-editsection, #toc, .toc, .noprint, .mw-jump-link, #catlinks, .printfooter, .sistersitebox').forEach((e) => e.remove());
+  root.querySelectorAll('script, style, .mw-editsection, #toc, .toc, .noprint, .mw-jump-link, #catlinks, .printfooter, .sistersitebox, .ambox, .tmbox, .cmbox, .ombox, .fmbox, .imbox').forEach((e) => e.remove());
+  // Navigation templates stay on screen for reference, but their links
+  // are a shortcut around the game, so they are not tappable.
+  root.querySelectorAll('.navbox a, .vertical-navbox a').forEach((a) => { a.dataset.nogame = '1'; });
+  // Wide tables scroll sideways inside their own area instead of squeezing.
+  root.querySelectorAll('table').forEach((t) => {
+    const w = document.createElement('div');
+    w.className = 'table-scroll';
+    t.parentNode.insertBefore(w, t);
+    w.appendChild(t);
+  });
   root.querySelectorAll('a').forEach((a) => {
     const href = a.getAttribute('href') || '';
     let title = null;
@@ -487,7 +540,7 @@ function processArticle(html) {
       try { title = decodeURIComponent(m[1]).split('#')[0].replace(/_/g, ' '); } catch (e) { title = null; }
     }
     const isNew = a.classList.contains('new');
-    if (title && !title.includes(':') && !isNew) {
+    if (title && !title.includes(':') && !isNew && !a.dataset.nogame) {
       a.classList.add('game-link');
       if (state.visited.has(title)) a.classList.add('seen');
       a.setAttribute('href', '#');
@@ -506,6 +559,7 @@ async function loadArticle(title) {
   state.loading = true;
   $('loadingBar').style.display = 'block';
   try {
+    state.visited.add(title);
     const d = await wikiApi({ action: 'parse', page: title, prop: 'text', redirects: 1, disableeditsection: 1 });
     if (d.error || !d.parse) throw new Error('記事を取得できませんでした');
     const resolved = d.parse.title;
@@ -527,14 +581,18 @@ async function loadArticle(title) {
 async function onLinkTap(a, title) {
   if (!state.playing || state.loading) return;
   a.classList.add('seen');
+  state.visited.add(title);
   state.clicks++;
   updateStats();
+  pauseTimer(); // article loading time is not part of the run time
   try {
     const resolved = await loadArticle(title);
-    if (resolved === state.goal) onGoal();
+    if (resolved === state.goal) { onGoal(); return; }
+    resumeTimer();
   } catch (e) {
     state.clicks--;
     updateStats();
+    resumeTimer();
     toast('記事を開けませんでした。別のリンクをお試しください。');
   }
 }
@@ -546,6 +604,7 @@ async function startGame() {
   btn.disabled = true;
   btn.textContent = 'スタート記事を抽選中…';
   try {
+    try { await fetchGoal(); } catch (e) { /* keep the goal already shown */ }
     const start = await drawStart();
     state.startTitle = start;
     state.clicks = 0;
@@ -569,21 +628,42 @@ async function startGame() {
   }
 }
 
+let giveUpArmed = false;
+let giveUpArmTimer = null;
+function disarmGiveUp() {
+  giveUpArmed = false;
+  clearTimeout(giveUpArmTimer);
+  const b = $('giveUpBtn');
+  b.textContent = 'ギブアップ';
+  b.classList.remove('armed');
+}
 function giveUp() {
   if (!state.playing) return;
-  if (!confirm('この挑戦をあきらめますか？（記録は残りません）')) return;
+  if (!giveUpArmed) {
+    giveUpArmed = true;
+    const b = $('giveUpBtn');
+    b.textContent = '本当にやめる？';
+    b.classList.add('armed');
+    giveUpArmTimer = setTimeout(disarmGiveUp, 4000);
+    return;
+  }
+  disarmGiveUp();
   endRun();
   toast('ギブアップしました。スタートを引き直せます。');
 }
 function endRun() {
   state.playing = false;
+  disarmGiveUp();
   clearInterval(state.timerId);
+  state.timerRunning = false;
+  state.elapsedBase = 0;
   state.elapsed = 0; state.clicks = 0;
   state.currentTitle = null;
   updateStats();
   $('playView').classList.add('hidden');
   $('homeView').classList.remove('hidden');
   loadRanking($('homeRanking'), $('rankSub'), state.myRecord);
+  fetchGoal().catch(() => {});
   window.scrollTo({ top: 0 });
 }
 
@@ -623,7 +703,7 @@ async function onGoal() {
     await submitScore(name, seconds);
   } else {
     goalPendingSeconds = seconds;
-    $('submitNote').textContent = '名前を入れるとランキングに記録されます。';
+    $('submitNote').textContent = '名前を入れて「登録」ボタンを押すと、ランキングに記録されます。';
     $('goalRanking').innerHTML = '<p class="empty-note">名前の入力待ちです。</p>';
     setTimeout(() => $('nameInput').focus(), 350);
   }
@@ -638,12 +718,13 @@ async function submitScore(name, seconds) {
       body: JSON.stringify({
         pid: getPid(), name: name, clicks: state.clicks,
         seconds: sendSeconds, start_title: state.startTitle || '',
+        slot: state.slot, goal: state.goal,
       }),
     });
     state.myRecord = { name: name, clicks: state.clicks, seconds: sendSeconds };
     $('submitNote').textContent = r.recorded
-      ? '記録しました。今日 ' + r.rank + ' 位です。'
-      : '今日のベスト記録（' + state.myRecord.clicks + 'クリック）の方が良いため、そちらが表示されています。';
+      ? '記録しました。このお題で ' + r.rank + ' 位です。'
+      : 'このお題でのベスト記録（' + state.myRecord.clicks + 'クリック）の方が良いため、そちらが表示されています。';
     await loadRanking($('goalRanking'), $('rankSub2'), state.myRecord);
     loadRanking($('homeRanking'), $('rankSub'), state.myRecord);
   } catch (e) {
@@ -662,21 +743,53 @@ $('againBtn').addEventListener('click', () => { $('overlay').classList.remove('o
    submits that run's score exactly once. */
 let goalPendingSeconds = null;
 $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
-$('nameInput').addEventListener('change', async () => {
+async function registerName() {
   const v = $('nameInput').value.trim().slice(0, 12);
-  if (!v) return;
+  if (!v) { toast('名前を入力してください'); return; }
   localStorage.setItem('wikirace_name', v);
   refreshMyNameLine();
   if (goalPendingSeconds !== null) {
     const sec = goalPendingSeconds;
     goalPendingSeconds = null;
     await submitScore(v, sec);
+  } else {
+    toast('名前を登録しました');
   }
-});
+}
+$('nameInput').addEventListener('change', registerName);
+$('nameSubmitBtn').addEventListener('click', registerName);
 
 function refreshMyNameLine() {
   const n = myName();
   $('myNameLine').textContent = n ? 'ランキング表示名：「' + n + '」（ゴール時にも変更できます）' : '';
+}
+
+/* ---------- goal / slot ---------- */
+async function fetchGoal() {
+  const g = await api('/goal');
+  state.goal = g.goal;
+  state.slot = g.slot;
+  state.nextInSec = g.nextInSec;
+  state.goalFetchedAt = Date.now();
+  $('goalTitle').textContent = g.goal;
+  updateCountdown();
+}
+function updateCountdown() {
+  if (state.nextInSec === null || !state.goalFetchedAt) return;
+  const remain = state.nextInSec - Math.floor((Date.now() - state.goalFetchedAt) / 1000);
+  if (remain <= 0) {
+    $('goalDate').innerHTML = '次のお題まで<br>あと少し';
+    if (!state.playing) {
+      state.goalFetchedAt = Date.now(); // avoid a refetch storm while retrying
+      fetchGoal()
+        .then(() => loadRanking($('homeRanking'), $('rankSub'), state.myRecord))
+        .catch(() => {});
+    }
+    return;
+  }
+  const h = Math.floor(remain / 3600);
+  const m = Math.floor((remain % 3600) / 60);
+  $('goalDate').innerHTML = '次のお題まで<br>あと' + (h > 0 ? h + '時間' : '') + m + '分';
 }
 
 /* ---------- boot ---------- */
@@ -684,19 +797,15 @@ function refreshMyNameLine() {
   getPid();
   refreshMyNameLine();
   try {
-    const g = await api('/goal');
-    state.goal = g.goal;
-    state.date = g.date;
-    $('goalTitle').textContent = g.goal;
-    const [y, m, d] = g.date.split('-');
-    $('goalDate').innerHTML = Number(m) + '月' + Number(d) + '日<br>の日替わり';
+    await fetchGoal();
     $('startBtn').disabled = false;
     $('startBtn').textContent = 'スタート';
   } catch (e) {
     $('goalTitle').textContent = '取得できませんでした';
     $('startBtn').textContent = '再読み込みしてください';
-    toast('今日のゴールを取得できませんでした。');
+    toast('今のお題を取得できませんでした。');
   }
+  setInterval(updateCountdown, 1000);
   loadRanking($('homeRanking'), $('rankSub'), null);
   updateStats();
 })();
